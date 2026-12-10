@@ -3,6 +3,8 @@ import random
 import time
 import sys
 import pymysql
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import DB_CONFIG  # 引入刚刚新建的配置
 
@@ -14,12 +16,14 @@ except Exception as e:
     print(f"⚠️ 数据库连接失败: {e}")
     exit() 
     
-# 👇 这个是存盘函数，必须有！
+# 👇 这个是存盘函数
 def save_to_db(pull_type, pull_index, pity, is_gold, is_up):
     sql = "INSERT INTO gacha_logs (pull_type, pull_index, pity_value, is_gold, is_up) VALUES (%s, %s, %s, %s, %s)"
     try:
         cursor.execute(sql, (pull_type, pull_index, pity, is_gold, is_up))
+        db.commit()
     except Exception as e:
+        db.rollback()
         print(f"⚠️ 数据落盘失败: {e}")
 
 def typewriter_print(text, delay=0.1):
@@ -96,16 +100,14 @@ while True:
             time.sleep(1.2)
 
             if x <= current_probability:
-                actual_pity = pity_counter # 👈 新增：先把真实水位存起来！
-                pity_counter = 0  # 出金后，保底计数器重置
+                # 1. 在重置前保存真实水位
+                actual_pity = pity_counter 
+                pity_counter = 0  
                 total_golds += 1
-    
-                # ...（中间那些原样不动）...
-                save_to_db("单抽", 1, actual_pity, True, is_up_status) # 👈 用 actual_pity
-            
-                
+        
                 print("\n\t⭐⭐⭐⭐⭐\033[1;33m恭喜你！抽到了五星角色！\033[0m")
 
+                # 2. 先计算 is_up_status
                 is_up_status = None 
                 if is_guaranteed:
                     is_up_status = True 
@@ -122,21 +124,21 @@ while True:
                         time.sleep(0.3)  
                         print("\n\n\t\t   🎇⭐⭐⭐⭐⭐🎇当期限定角色！\033[0m")
                     else:
-                        is_up_status = False 
+                        is_up_status = False             
                         print("\033[3;33m",end="")
                         typewriter_print("恭喜你！这次抽到了")
                         time.sleep(0.3)  
                         print("\n\n\t\t   ⭐⭐⭐⭐⭐常驻五星角色，有些遗憾，但下次必定出限定角色哦！\033[0m")
                         is_guaranteed = True  
-                
-                # 👇 出金存入数据库
-                save_to_db("单抽", 1, pity_counter + 1, True, is_up_status)
-            
+        
+                # 3. 最后！等 is_up_status 有了确定的值，再存库！且只存这一次！
+                save_to_db("单抽", 1, actual_pity, True, is_up_status)
+    
             else:
-                # 👇 没出金存入数据库
+                # 没出金直接存真实水位（确保这里也没有多余的存库代码）
                 save_to_db("单抽", 1, pity_counter, False, None)
                 print("\n\t\033[1;34m有些遗憾，抽卡失败。\033[0m")
-                
+        
         else:
             print("你没有足够的列车专票进行跃迁噢。")
 
@@ -167,15 +169,15 @@ while True:
                 if x <= current_probability:
                     total_golds += 1
                     ten_pull_golds += 1
-
+    
+                    # 1. 先存真实水位，再清零
                     actual_pity = pity_counter
-                      
-                    pity_counter = 0  # 出金后，保底计数器重置
+                    pity_counter = 0  
 
                     # 出金通用提示
                     print(f"\n\t第{i+1}次跃迁：⭐⭐⭐⭐⭐\033[1;33m恭喜你！抽到了五星角色！\033[0m")
 
-                    # ======歪卡判定开始======
+                    # 2. 先计算 is_up_status
                     is_up_status = None 
                     if is_guaranteed:
                         is_up_status = True 
@@ -195,21 +197,20 @@ while True:
                         else:
                             is_up_status = False 
                             print(f"\n\t\033[3;33m",end="")
-                            typewriter_print("恭喜你！，这次抽到了")
+                            typewriter_print("恭喜你！这次抽到了")
                             time.sleep(0.3)  
                             print(f"\n\n\t\t   常驻五星角色，有些遗憾，但下次必定出限定角色哦！\033[0m")
                             is_guaranteed = True  
                             time.sleep(0.45)  
-                    # ======歪卡判定结束======
-    
-                    # 👇 新增：十连出金存入数据库 (注意这里 pull_type 是"十连", pull_index 是 i+1)
-                    save_to_db("十连", i + 1, actual_pity + 1, True, is_up_status)
+                    
+                    # 3. 最后，带着真实数据存库（确保原来的 pity_counter + 1 删掉了）
+                    save_to_db("十连", i + 1, actual_pity, True, is_up_status)
 
                 else:
-                    # 👇 新增：十连没出金存入数据库
+                    # 没出金直接存
                     save_to_db("十连", i + 1, pity_counter, False, None)
                     print(f"\n\t第{i+1}次跃迁：\033[1;34m有些遗憾，抽卡失败。\033[0m")
-                    time.sleep(0.4)  
+                    time.sleep(0.4)    
             
             print(f"\n本次十连抽卡中，你共{ten_pull_golds}次出金！")  #统计结果
         else:
