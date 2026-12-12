@@ -26,6 +26,20 @@ def save_to_db(pull_type, pull_index, pity, is_gold, is_up):
         db.rollback()
         print(f"⚠️ 数据落盘失败: {e}")
 
+def load_progress(cursor):
+    """从数据库恢复上一次退出时的水位和大保底状态"""
+    # 1. 查最后一次抽卡记录，判断水位
+    cursor.execute("SELECT pity_value, is_gold FROM gacha_logs ORDER BY id DESC LIMIT 1")
+    row = cursor.fetchone()
+    pity = 0 if (not row or row[1]) else row[0]
+
+    # 2. 查最后一次出金记录，判断是否歪了（决定大保底）
+    cursor.execute("SELECT is_up FROM gacha_logs WHERE is_gold = 1 ORDER BY id DESC LIMIT 1")
+    last_gold = cursor.fetchone()
+    guaranteed = bool(last_gold and last_gold[0] == 0)
+    
+    return pity, guaranteed
+
 def typewriter_print(text, delay=0.1):
     for char in text:
         sys.stdout.write(char)
@@ -38,9 +52,11 @@ tickets = 0              #总兑换列车专票数
 total_pulls = 0          #总抽卡次数
 total_golds = 0          #总抽卡出金次数
 
-# 加入保底机制
-pity_counter = 0        # 保底计数器，记录连续未出金的抽卡次数
-is_guaranteed = False      # 是否触发保底机制的标志(True表示触发，False表示未触发)
+# 启动时从数据库恢复状态
+pity_counter, is_guaranteed = load_progress(cursor)
+
+# 打印提示，让你看到记忆生效了
+print(f"\n【系统提示】检测到历史记录：当前垫抽水位：{pity_counter}，大保底状态：{'已触发' if is_guaranteed else '未触发'}")
 
 # -----欢迎语-----
 typewriter_print("呼呼呼~~~!")
