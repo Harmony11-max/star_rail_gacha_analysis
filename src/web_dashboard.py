@@ -1,18 +1,29 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from sqlalchemy import create_engine
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import DB_CONFIG
+from sqlalchemy import URL, create_engine
+
+engine = create_engine(URL.create(
+    "mysql+pymysql",
+    username=DB_CONFIG['user'],
+    password=DB_CONFIG['password'],
+    host=DB_CONFIG['host'],
+    database=DB_CONFIG['database']
+))
 
 # 1. 网页基本设置（大标题、宽屏模式）
 st.set_page_config(page_title="星穹列车跃迁分析", page_icon="🚂", layout="wide")
 st.title("🚂 星穹铁道 - 跃迁数据可视化看板")
 st.markdown("基于真实模拟数据，用数据揭示抽卡的奥秘。")
 
-# 2. 数据库连接（换成你的密码）
-@st.cache_data(ttl=10) # 缓存10秒，防止网页刷新太快一直查库
+# 2. 数据库连接
+@st.cache_data(ttl=300) # 👈 大肥鱼顺便帮你把10秒改成了300秒，不然每次刷新都去查库会很卡
 def load_data():
-    db_url = "mysql+pymysql://root:123456@localhost/star_rail_db"
-    engine = create_engine(db_url)
+    # 直接用第 10 行定义好的全局 engine，删掉多余的 db_url 和 create_engine
     df = pd.read_sql("SELECT * FROM gacha_logs", engine)
     return df
 

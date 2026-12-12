@@ -1,11 +1,18 @@
 import pandas as pd
 import matplotlib.pyplot as plt
-from sqlalchemy import create_engine
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import DB_CONFIG
+from sqlalchemy import URL, create_engine
 
-# 1. 建立数据库连接（用 SQLAlchemy，Pandas 读数据库的神器）
-# 记得确保你的密码是 '123456'，如果不一样记得改
-db_url = "mysql+pymysql://root:123456@localhost/star_rail_db"
-engine = create_engine(db_url)
+engine = create_engine(URL.create(
+    "mysql+pymysql",
+    username=DB_CONFIG['user'],
+    password=DB_CONFIG['password'],
+    host=DB_CONFIG['host'],
+    database=DB_CONFIG['database']
+))
 
 print("📡 正在从数据库拉取数据，请稍候...")
 # 2. 读取整个表
@@ -13,6 +20,11 @@ df = pd.read_sql("SELECT * FROM gacha_logs", engine)
 
 # 3. 核心数据统计
 total_pulls = len(df)
+
+if total_pulls == 0:
+    print("⚠️ 数据库里还没有抽卡记录，请先去运行 main.py 抽几发吧！")
+    exit() 
+
 total_golds = df['is_gold'].sum()
 win_rate = (total_golds / total_pulls) * 100
 

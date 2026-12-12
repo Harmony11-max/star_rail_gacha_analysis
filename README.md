@@ -3,11 +3,12 @@
 基于 Python + MySQL + Streamlit 的全栈数据项目，从概率模型模拟到 Web 看板可视化。
 
 ## 🚀 快速开始
-1. 安装依赖：`pip install -r requirements.txt`
-2. 配置数据库：复制 `config/config.example.py` 为 `config/config.py` 并填入你的 MySQL 密码。
-3. 初始化数据库表（见 README 底部）。
-4. 运行抽卡：`python src/main.py`
-5. 启动看板：`streamlit run src/web_dashboard.py`
+
+1. **安装依赖**：`pip install -r requirements.txt`
+2. **准备数据库**：登录你的 MySQL（或通过 WSL），执行 `sql/schema.sql` 脚本，自动创建数据库和数据表。
+3. **配置环境**：复制根目录下的 `config.example.py` 并重命名为 `config.py`，填入你的 MySQL 密码。
+4. **运行抽卡程序**：`python src/main.py`
+5. **启动交互式看板**：`streamlit run src/web_dashboard.py`
 
 ## 🖼️ 效果展示
 
