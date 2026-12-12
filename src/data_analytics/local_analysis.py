@@ -1,6 +1,7 @@
 # 导入所需的库
 import pandas as pd
 import matplotlib.pyplot as plt
+from pathlib import Path
 
 # 1. 设置中文字体，防止图表里的中文变成方块
 # Windows 系统用 'SimHei' (黑体)
@@ -9,15 +10,8 @@ plt.rcParams['axes.unicode_minus'] = False # 正常显示负号
 
 print("正在读取 10 万条抽卡数据，请稍候...")
 # 2. 用 Pandas 读取刚才生成的 CSV 文件
-import os # 如果开头没有导入 os 模块，需要先加上
-
-# 获取当前脚本所在的文件夹路径
-script_dir = os.path.dirname(os.path.abspath(__file__))
-
-# 拼接出数据文件的完整路径
-file_path = os.path.join(script_dir, 'gacha_data.csv')
-
-# 使用完整路径读取
+# 获取项目根目录并拼接 data 文件夹下的 csv 路径
+file_path = Path(__file__).resolve().parents[2] / "data" / "gacha_data.csv"
 df = pd.read_csv(file_path)
 
 print("数据读取成功！开始分析...\n")
@@ -45,7 +39,7 @@ plt.figure(figsize=(10, 6))
 
 # 画直方图：横轴是出金抽数，纵轴是出现次数
 # bins=90 意思是把横轴切分成 90 个柱子
-plt.hist(five_stars['pull_cost'], bins=90, color='gold', edgecolor='black', range=(1, 90))
+plt.hist(five_stars['pull_cost'], bins=90, color='gold', edgecolor='black', range=(1, 91))
 
 # 添加两条辅助线，标出软保底和硬保底
 plt.axvline(x=74, color='red', linestyle='--', linewidth=2, label='软保底起点 (74抽)')

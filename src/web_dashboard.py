@@ -56,9 +56,13 @@ with left_col:
     st.subheader("📉 历史出金水位折线图")
     if not gold_df.empty:
         # 用 Plotly 画带交互的折线图
+
+        gold_plot = gold_df.reset_index(drop=True)
+        gold_plot["gold_no"] = gold_plot.index + 1
+
         fig_line = px.line(
-            gold_df, 
-            x=gold_df.index + 1, # 出金次数
+            gold_plot, 
+            x="gold_no", # 出金次数
             y="pity_value",      # 水位
             markers=True,
             labels={"x": "出金次数 (第几个金)", "y": "消耗抽数 (水位)"},
