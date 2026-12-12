@@ -16,7 +16,7 @@ except Exception as e:
     print(f"⚠️ 数据库连接失败: {e}")
     exit() 
     
-# 👇 这个是存盘函数
+#  存盘函数
 def save_to_db(pull_type, pull_index, pity, is_gold, is_up):
     sql = "INSERT INTO gacha_logs (pull_type, pull_index, pity_value, is_gold, is_up) VALUES (%s, %s, %s, %s, %s)"
     try:
@@ -25,6 +25,61 @@ def save_to_db(pull_type, pull_index, pity, is_gold, is_up):
     except Exception as e:
         db.rollback()
         print(f"⚠️ 数据落盘失败: {e}")
+
+def save_batch_to_db(records_list):
+    """批量存盘：用于 10 万抽模拟，速度极快"""
+    sql = "INSERT INTO gacha_logs (pull_type, pull_index, pity_value, is_gold, is_up) VALUES (%s, %s, %s, %s, %s)"
+    try:
+        # executemany 会把这 10 万条数据一次性打包发给 MySQL
+        cursor.executemany(sql, records_list)
+        db.commit()
+        print(f"✅ 成功批量写入 {len(records_list)} 条抽卡记录！")
+    except Exception as e:
+        db.rollback()
+        print(f"⚠️ 批量落盘失败: {e}")
+
+def bulk_simulate(n):
+    """批量蒙特卡洛模拟 n 次抽卡"""
+    print(f"🚀 开始蒙特卡洛模拟 {n} 抽，请稍候...")
+    
+    # 模拟状态
+    pity = 0
+    guaranteed = False
+    total_golds = 0
+    records = [] # 存放所有数据
+    
+    for i in range(n):
+        pity += 1
+        # 计算概率
+        if pity < 73:
+            prob = 0.006
+        elif pity >= 90:
+            prob = 1.00
+        else:
+            prob = 0.006 + (pity - 73) * 0.06
+            
+        x = random.randint(1, 1000) / 1000
+        
+        if x <= prob:
+            total_golds += 1
+            is_up = True if guaranteed else (random.choice([True, False]))
+            guaranteed = not is_up
+            # 存入列表 (类型, 序号, 水位, 是否出金, 是否UP)
+            records.append(("模拟", i+1, pity, True, is_up))
+            pity = 0
+        else:
+            records.append(("模拟", i+1, pity, False, None))
+            
+    # 跑完之后，一次性存入数据库！
+    save_batch_to_db(records)
+    
+    # 打印模拟报告
+    print("\n" + "="*30)
+    print(f"📊 模拟 {n} 抽报告：")
+    print(f"总出金数：{total_golds} 金")
+    print(f"综合出金率：{(total_golds/n)*100:.2f}% (理论期望约 1.6%)")
+    print(f"平均出金水位：{n/total_golds:.2f} 抽 (理论期望约 62.5)")
+    print("="*30 + "\n")
 
 def load_progress(cursor):
     """从数据库恢复上一次退出时的水位和大保底状态"""
@@ -57,6 +112,18 @@ pity_counter, is_guaranteed = load_progress(cursor)
 
 # 打印提示，让你看到记忆生效了
 print(f"\n【系统提示】检测到历史记录：当前垫抽水位：{pity_counter}，大保底状态：{'已触发' if is_guaranteed else '未触发'}")
+
+# 拦截命令行参数，若是模拟模式则直接执行模拟函数并退出
+if len(sys.argv) > 2 and sys.argv[1] == "--sim":
+    try:
+        sim_count = int(sys.argv[2])
+        bulk_simulate(sim_count)
+        db.close()
+        sys.exit() # 跑完直接退出，不进入后面的欢迎语和充值
+    except ValueError:
+        print("⚠️ 参数错误！用法：python src/main.py --sim 100000")
+        db.close()
+        sys.exit()
 
 # -----欢迎语-----
 typewriter_print("呼呼呼~~~!")
