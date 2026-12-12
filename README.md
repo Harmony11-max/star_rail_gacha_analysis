@@ -14,9 +14,9 @@
 
 ### 📊 Web 交互式数据看板
 <p align="center">
-  <img src="docs/dashboard/dashboard_1.png" width="32%" />
-  <img src="docs/dashboard/dashboard_2.png" width="32%" />
-  <img src="docs/dashboard/dashboard_3.png" width="32%" />
+  <img src="docs/dashboard/dashboard_1_new.png" width="32%" />
+  <img src="docs/dashboard/dashboard_2_new.png" width="32%" />
+  <img src="docs/dashboard/dashboard_3_new.png" width="32%" />
 </p>
 
 ### 📈 抽卡水位与概率统计
