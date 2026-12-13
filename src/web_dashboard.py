@@ -19,15 +19,20 @@ engine = create_engine(URL.create(
 st.set_page_config(page_title="星穹列车跃迁分析", page_icon="🚂", layout="wide")
 st.title("🚂 星穹铁道 - 跃迁数据可视化看板")
 st.markdown("基于真实模拟数据，用数据揭示抽卡的奥秘。")
+st.divider()
+data_source = st.radio("📊 请选择数据源查看", ["交互实战数据", "10万模拟数据"], horizontal=True)
 
 # 2. 数据库连接
-@st.cache_data(ttl=300) # 👈 大肥鱼顺便帮你把10秒改成了300秒，不然每次刷新都去查库会很卡
-def load_data():
-    # 直接用第 10 行定义好的全局 engine，删掉多余的 db_url 和 create_engine
-    df = pd.read_sql("SELECT * FROM gacha_logs", engine)
+@st.cache_data(ttl=300)
+def load_data(source):
+    if source == "10万模拟数据":
+        query = "SELECT * FROM gacha_logs WHERE pull_type = '模拟'"
+    else:
+        query = "SELECT * FROM gacha_logs WHERE pull_type != '模拟'"
+    df = pd.read_sql(query, engine)
     return df
 
-df = load_data()
+df = load_data(data_source)
 
 if df.empty:
     st.warning("⚠️ 数据库里还没有数据，快去跑几次模拟器吧！")
