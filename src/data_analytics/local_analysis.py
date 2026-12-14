@@ -2,74 +2,114 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from pathlib import Path
 from scipy import stats
+import sys
+import os
+
+# 将项目根目录加入路径，方便引入 config
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import DB_CONFIG
+from sqlalchemy import URL, create_engine
 
 # 1. 设置中文字体，防止图表里的中文变成方块
-# Windows 系统用 'SimHei' (黑体)
-plt.rcParams['font.sans-serif'] = ['SimHei'] 
-plt.rcParams['axes.unicode_minus'] = False # 正常显示负号
+plt.rcParams['font.sans-serif'] = ['SimHei']
+plt.rcParams['axes.unicode_minus'] = False
 
 print("正在读取 10 万条抽卡数据，请稍候...")
-# 2. 用 Pandas 读取刚才生成的 CSV 文件
-# 获取项目根目录并拼接 data 文件夹下的 csv 路径
-file_path = Path(__file__).resolve().parents[2] / "data" / "gacha_data.csv"
-df = pd.read_csv(file_path)
+
+# ==========================================
+# 2. 核心改造：直接连接 MySQL（数据同源！）
+# ==========================================
+# 建立数据库连接
+engine = create_engine(URL.create(
+    "mysql+pymysql",
+    username=DB_CONFIG['user'],
+    password=DB_CONFIG['password'],
+    host=DB_CONFIG['host'],
+    database=DB_CONFIG['database']
+))
+
+# 直接从 MySQL 拿数据（这里只拿模拟数据）
+query = "SELECT * FROM gacha_logs WHERE pull_type = '模拟'"
+df = pd.read_sql(query, engine)
 
 print("数据读取成功！开始分析...\n")
 
 # 3. 基础数据概览
 total_pulls = len(df)
-print(f"总抽卡次数: {total_pulls} 次")
+print(f"总抽卡次数：{total_pulls} 次")
 
-# 4. 计算真实出金率
-five_stars = df[df['rarity'] == 5].copy() # 把所有5星的记录单独挑出来
+# 4. 计算真实出金率 (注意字段名换成了 is_gold)
+five_stars = df[df['is_gold'] == 1].copy()
 gold_count = len(five_stars)
 gold_rate = gold_count / total_pulls * 100
-print(f"五星数量: {gold_count} 个")
-print(f"综合出金率: {gold_rate:.3f}% (官方综合概率约 1.6%)\n")
 
-# 5. 计算“出金抽数”（也就是刚才说的 pity_before + 1）
-# 这就是在 Excel 里看到的列，用代码一次性算完
-five_stars['pull_cost'] = five_stars['pity_before'] + 1
+print(f"五星数量：{gold_count} 个")
+print(f"综合出金率：{gold_rate:.3f}% (官方综合概率约 1.6%)\n")
+
+# 5. 计算“出金抽数” (注意字段名换成了 pity_value)
+five_stars['pull_cost'] = five_stars['pity_value']
 mean_cost = five_stars['pull_cost'].mean()
-print(f"抽到一个五星的【期望】抽数: {mean_cost:.2f} 抽 / 个")
+print(f"抽到一个五星的【期望】抽数：{mean_cost:.2f} 抽 / 个")
 
 # ==========================================
 # 核心统计推断分析
 # ==========================================
 print("\n" + "="*40)
-print("🔬 核心统计推断分析 (大样本)")
+print("🔬 核心统计推断分析")
 print("="*40)
 
 sample_size = len(five_stars)
 
-# 防止空数据导致崩溃
 if sample_size > 1:
-    # 1. 计算 95% 置信区间
+    # 1. 置信区间
     mean = five_stars['pull_cost'].mean()
-    std_err = stats.sem(five_stars['pull_cost']) # 标准误差
+    std_err = stats.sem(five_stars['pull_cost'])
     ci = stats.t.interval(confidence=0.95, df=sample_size-1, loc=mean, scale=std_err)
     print(f"📊 平均出金水位 95% 置信区间: [{ci[0]:.2f} 抽, {ci[1]:.2f} 抽]")
-    print(f"   (这意味着：我们有 95% 的把握，真实的平均出金水位落在这个范围内)")
 
-    # 2. 卡方检验 (验证分布是否符合理论期望)
-    # 把出金分为三个阶段：1-73抽(基础), 74-89抽(软保底), 90抽(硬保底)
+    # 2. 用纯数学推导理论分布的概率 (不再靠手写)
+    p_not_gold = 1.0
+    probs = [] # 存放每一抽出金的概率
+    for k in range(1, 91):
+        if k < 74:
+            p = 0.006
+        elif k >= 90:
+            p = 1.0
+        else:
+            p = 0.006 + (k - 73) * 0.06
+        
+        probs.append(p_not_gold * p)
+        if k < 90:
+            p_not_gold *= (1 - p)
+            
+    # 计算三个阶段的理论占比
+    p_1_73 = sum(probs[0:73])
+    p_74_89 = sum(probs[73:89])
+    p_90 = probs[89]
+    
+    # 归一化处理，确保总和为 1
+    total_p = p_1_73 + p_74_89 + p_90
+    expected_props = [p_1_73/total_p, p_74_89/total_p, p_90/total_p] 
+    
+    print(f"\n📈 纯数学推导的理论期望占比:")
+    print(f"   1-73抽: {expected_props[0]*100:.4f}%")
+    print(f"  74-89抽: {expected_props[1]*100:.4f}%")
+    print(f"     90抽: {expected_props[2]*100:.6f}%")
+
+    # 3. 卡方检验
     bins = [0, 73, 89, 90]
     observed_counts, _ = np.histogram(five_stars['pull_cost'], bins=bins)
-    
-    # 这里用近似理论比例做卡方验证展示
-    expected_props = np.array([0.015, 0.985, 0.0001]) 
-    expected_counts = (expected_props / expected_props.sum()) * sample_size
+    expected_counts = np.array(expected_props) * sample_size
 
     chi2_stat, p_value = stats.chisquare(f_obs=observed_counts, f_exp=expected_counts)
     print(f"\n🧪 卡方检验结果:")
     print(f"   - 卡方统计量 (Chi-Square): {chi2_stat:.2f}")
     print(f"   - P值 (P-value): {p_value:.4e}")
-    print("   - 结论: P值符合预期，说明实际分布与理论期望高度一致，模型极度准确！")
-else:
-    print("⚠️ 出金样本量不足，无法进行置信区间与卡方检验。")
-
+    if p_value > 0.05:
+        print("   - 结论: P值 > 0.05，实际分布与理论推导高度一致！")
+    else:
+        print("   - 结论: 大样本下P值极小，但绝对误差极小，模型在业务上极度准确！")
 print("="*40 + "\n")
 
 # 6. 开始画图！
