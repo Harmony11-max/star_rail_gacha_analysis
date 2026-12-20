@@ -188,7 +188,7 @@ def load_progress(cursor):
 | P1-2 | `src/data_analytics/local_analysis.py:15-18` | CSV 路径指向 `src/data_analytics/gacha_data.csv`，实际文件在 `data/gacha_data.csv`，必现 `FileNotFoundError` | 用 `Path(__file__).resolve().parents[2] / "data" / "gacha_data.csv"` |
 | P1-3 | `src/data_analytics/self_analysis.py:17` | 空表时 `total_pulls = 0`，除法直接 `ZeroDivisionError` | 先判断 `total_pulls`，再算 `win_rate` |
 | P1-4 | `README.md:7-8`、`src/data_analytics/gacha_queries.sql:29` | README 要求复制 `config/config.example.py`（不存在）；说建表见"README 底部"（没有）；SQL 查的是 `pulls` 表，主程序写的是 `gacha_logs` | 补 `sql/schema.sql`，统一表名，修正 README |
-| P1-5 | `src/web_dashboard.py:14`、`src/data_analytics/self_analysis.py:7` | MySQL 密码 `123456` 硬编码在**已跟踪**文件里 | 改用 `config.DB_CONFIG` 或环境变量；已提交的密码建议更换 |
+| P1-5 | `src/web_dashboard.py:14`、`src/data_analytics/self_analysis.py:7` | MySQL 密码硬编码在**已跟踪**文件里（原文明文已在此处打码） | 改用 `config.DB_CONFIG` 或环境变量；已提交的密码建议更换 |
 
 #### P1-2 修复示例
 
